@@ -81,7 +81,9 @@ it the player ignores the magic packet.
 
 The BD-MP4K protocol requires that the TCP connection stays open and accepts **only one
 client** at a time. The integration keeps a single shared connection for all entities and
-keeps the 30 ms minimum interval between commands from the specification.
+keeps the 30 ms minimum interval between commands from the specification. The connection
+is closed when the entry is unloaded and when Home Assistant stops, so the player's client
+slot is freed straight away.
 
 Transport and disc changes are pushed by the player and processed immediately. A poll every
 10 seconds is the fallback and reads the elapsed and remaining time, which the player does

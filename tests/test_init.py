@@ -8,7 +8,12 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.tascam_bdmp4k.const import DOMAIN
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.const import STATE_OFF, STATE_UNAVAILABLE, STATE_UNKNOWN
+from homeassistant.const import (
+    EVENT_HOMEASSISTANT_STOP,
+    STATE_OFF,
+    STATE_UNAVAILABLE,
+    STATE_UNKNOWN,
+)
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 
@@ -59,6 +64,36 @@ async def test_setup_and_unload(
 
     await _unload(hass, mock_config_entry)
     player.client.async_disconnect.assert_awaited()
+
+
+async def test_stop_closes_connection(
+    hass: HomeAssistant, player: FakePlayer, mock_config_entry: MockConfigEntry
+) -> None:
+    """Stopping Home Assistant closes the connection while the entry stays loaded."""
+    await _setup(hass, mock_config_entry)
+    player.client.async_disconnect.reset_mock()
+
+    hass.bus.async_fire(EVENT_HOMEASSISTANT_STOP)
+    await hass.async_block_till_done()
+
+    player.client.async_disconnect.assert_awaited_once()
+    assert mock_config_entry.state is ConfigEntryState.LOADED
+
+    await _unload(hass, mock_config_entry)
+
+
+async def test_stop_listener_removed_on_unload(
+    hass: HomeAssistant, player: FakePlayer, mock_config_entry: MockConfigEntry
+) -> None:
+    """After unloading, the stop event no longer reaches the integration."""
+    await _setup(hass, mock_config_entry)
+    await _unload(hass, mock_config_entry)
+    player.client.async_disconnect.reset_mock()
+
+    hass.bus.async_fire(EVENT_HOMEASSISTANT_STOP)
+    await hass.async_block_till_done()
+
+    player.client.async_disconnect.assert_not_awaited()
 
 
 async def test_setup_while_player_is_off(

@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from homeassistant.const import CONF_HOST, CONF_PORT, Platform
-from homeassistant.core import HomeAssistant
+from homeassistant.const import CONF_HOST, CONF_PORT, EVENT_HOMEASSISTANT_STOP, Platform
+from homeassistant.core import Event, HomeAssistant
 
 from .coordinator import TascamConfigEntry, TascamCoordinator
 from .protocol import TascamClient
@@ -27,6 +27,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: TascamConfigEntry) -> bo
     await coordinator.async_config_entry_first_refresh()
 
     entry.runtime_data = coordinator
+
+    async def _async_close_on_stop(_event: Event) -> None:
+        """Close the connection to the player when Home Assistant stops.
+
+        Home Assistant does not unload config entries when it stops, so without this
+        the connection would only be closed on unload. Closing it frees the player's
+        single client slot straight away instead of leaving the socket to the OS.
+        """
+        await client.async_disconnect()
+
+    entry.async_on_unload(hass.bus.async_listen(EVENT_HOMEASSISTANT_STOP, _async_close_on_stop))
+
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
 

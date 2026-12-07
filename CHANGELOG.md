@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.6.4
+
+- The connection to the player is now closed cleanly when Home Assistant stops. Home
+  Assistant does not unload integrations on shutdown, so until now the connection was left
+  for the operating system to close when Home Assistant exited. It is now closed while
+  Home Assistant shuts down, which frees the player's single client slot right away
+- CI: CodeQL action updated to 4.39.5; Dependabot now bundles action updates into one
+  pull request
+
 ## 2.6.3
 
 - Added: a **Local only** check and badge. `scripts/check_local_only.py` verifies in CI that
