@@ -31,9 +31,9 @@ pytest --cov --cov-report=term-missing
 ```
 
 Ruff is configured in `ruff.toml`, in line with Home Assistant core style, and includes the
-Bandit security rules (`S`). The tests use
-[pytest-homeassistant-custom-component](https://github.com/MatthewFlamm/pytest-homeassistant-custom-component);
-the protocol tests talk to a fake player on 127.0.0.1, so no hardware is needed.
+Bandit security rules (`S`). The tests use Home Assistant's own test package,
+`pytest-homeassistant`, pinned to the same version as `homeassistant` in
+`requirements_test.txt`; update both together. The protocol tests talk to a fake player on 127.0.0.1, so no hardware is needed.
 
 The local-only check (`scripts/check_local_only.py`, standard library only) fails if the
 integration could reach anything other than the configured player. If a change really

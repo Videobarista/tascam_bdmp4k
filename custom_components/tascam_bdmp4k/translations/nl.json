@@ -1,5 +1,6 @@
 {
   "config": {
+    "flow_title": "{name} ({host})",
     "step": {
       "user": {
         "title": "Tascam BD-MP4K instellen",
@@ -14,6 +15,10 @@
           "port": "TCP-besturingspoort. De speler gebruikt altijd 9030.",
           "mac": "Nodig om de speler met Wake-on-LAN in te schakelen, bijvoorbeeld aa:bb:cc:dd:ee:ff. Zet ook netwerk-stand-by aan op de speler zelf."
         }
+      },
+      "discovery_confirm": {
+        "title": "Tascam BD-MP4K gevonden",
+        "description": "{name} op {host} toevoegen? Het MAC-adres is ook gevonden, dus Home Assistant kan de speler met Wake-on-LAN inschakelen."
       }
     },
     "error": {
@@ -24,7 +29,10 @@
       "unknown": "Onverwachte fout"
     },
     "abort": {
-      "already_configured": "Apparaat is al geconfigureerd"
+      "already_configured": "Apparaat is al geconfigureerd",
+      "not_tascam_player": "Dit apparaat is geen Tascam BD-MP4K",
+      "cannot_connect": "Verbinden mislukt",
+      "unknown": "Onverwachte fout"
     }
   },
   "entity": {

@@ -7,7 +7,7 @@ from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.tascam_bdmp4k.const import DEFAULT_PORT, DOMAIN
 from custom_components.tascam_bdmp4k.protocol import TascamConnectionError, TascamNackError

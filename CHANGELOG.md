@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.7.0
+
+- Added: Home Assistant finds the player on the network by itself. It shows up as
+  discovered under Devices & services; confirm it and the player is added with its MAC
+  address filled in, so Wake-on-LAN works straight away. The device is first asked for its
+  BD-MP4K status, so other TEAC products are never offered
+- Added: a player that is already set up follows a new IP address by itself, and gets its
+  MAC address filled in if it had none, without being contacted
+- Tests run on Home Assistant 2026.12 with Home Assistant's own test package
+- Requires Home Assistant 2025.1 or newer
+
 ## 2.6.4
 
 - The connection to the player is now closed cleanly when Home Assistant stops. Home

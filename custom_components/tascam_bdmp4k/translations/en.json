@@ -1,5 +1,6 @@
 {
   "config": {
+    "flow_title": "{name} ({host})",
     "step": {
       "user": {
         "title": "Set up a Tascam BD-MP4K",
@@ -14,6 +15,10 @@
           "port": "TCP control port. The player always uses 9030.",
           "mac": "Needed to switch the player on with Wake-on-LAN, for example aa:bb:cc:dd:ee:ff. Also enable network standby on the player itself."
         }
+      },
+      "discovery_confirm": {
+        "title": "Tascam BD-MP4K found",
+        "description": "Add the {name} at {host}? Its MAC address was found as well, so Home Assistant can switch it on with Wake-on-LAN."
       }
     },
     "error": {
@@ -24,7 +29,10 @@
       "unknown": "Unexpected error"
     },
     "abort": {
-      "already_configured": "Device is already configured"
+      "already_configured": "Device is already configured",
+      "not_tascam_player": "This device is not a Tascam BD-MP4K",
+      "cannot_connect": "Failed to connect",
+      "unknown": "Unexpected error"
     }
   },
   "entity": {

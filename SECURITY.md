@@ -7,8 +7,8 @@ newest release before reporting an issue.
 
 | Version | Supported |
 | ------- | --------- |
-| 2.6.x   | Yes       |
-| < 2.6   | No        |
+| 2.7.x   | Yes       |
+| < 2.7   | No        |
 
 ## Reporting a vulnerability
 
@@ -25,6 +25,9 @@ you prefer otherwise.
   over one connection that stays open.
 - With a MAC address configured, it sends a Wake-on-LAN magic packet as a UDP broadcast to
   port 9 on the local network.
+- When Home Assistant's own network discovery reports a new device with TEAC's MAC address
+  prefix, the integration sends that address one status request on port 9030 to check that
+  it is a BD-MP4K. Players that are already set up are not contacted.
 - It opens **no listening ports**, makes no internet connections and has **no runtime Python
   dependencies**.
 - The config entry holds only the host, port and optional MAC address. There are no
