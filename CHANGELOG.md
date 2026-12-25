@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.8.0
+
+- Added: the player's MAC address, when set for Wake-on-LAN, is shown on its device page
+- Removed: network discovery from 2.7.0. Home Assistant only notices a device through a
+  DHCP request it happens to catch, a name in the router's DNS or a router integration, and
+  in practice it did not find the player. Adding the player by hand works as before
+- Requires Home Assistant 2024.12 or newer again
+
 ## 2.7.0
 
 - Added: Home Assistant finds the player on the network by itself. It shows up as

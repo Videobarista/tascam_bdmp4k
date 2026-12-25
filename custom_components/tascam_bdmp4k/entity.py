@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.const import CONF_MAC
+from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DEFAULT_NAME, DOMAIN, MANUFACTURER, MODEL
@@ -25,6 +26,10 @@ class TascamEntity(CoordinatorEntity[TascamCoordinator]):
             manufacturer=MANUFACTURER,
             model=MODEL,
         )
+        # The MAC address, when set for Wake-on-LAN, is shown on the device page. It
+        # was validated and normalized to aa:bb:cc:dd:ee:ff in the config flow.
+        if mac := entry.data.get(CONF_MAC):
+            self._attr_device_info["connections"] = {(CONNECTION_NETWORK_MAC, mac)}
 
     @property
     def available(self) -> bool:

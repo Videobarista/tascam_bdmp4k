@@ -17,7 +17,7 @@ from homeassistant.const import (
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 
-from .conftest import FakePlayer
+from .conftest import MAC, FakePlayer
 
 MEDIA_PLAYER = "media_player.tascam_bd_mp4k"
 
@@ -47,6 +47,8 @@ async def test_setup_and_unload(
     assert device is not None
     assert device.name == "Tascam BD-MP4K"
     assert device.model == "BD-MP4K"
+    # Without a MAC address there is nothing to show.
+    assert device.connections == set()
 
     state = hass.states.get(MEDIA_PLAYER)
     assert state.state == "playing"
@@ -64,6 +66,21 @@ async def test_setup_and_unload(
 
     await _unload(hass, mock_config_entry)
     player.client.async_disconnect.assert_awaited()
+
+
+async def test_device_shows_mac_address(
+    hass: HomeAssistant, player: FakePlayer, mock_config_entry_mac: MockConfigEntry
+) -> None:
+    """The MAC address set for Wake-on-LAN is shown on the device page."""
+    await _setup(hass, mock_config_entry_mac)
+
+    device = dr.async_get(hass).async_get_device_by_identifier(
+        (DOMAIN, mock_config_entry_mac.entry_id), mock_config_entry_mac.entry_id
+    )
+    assert device is not None
+    assert device.connections == {(dr.CONNECTION_NETWORK_MAC, MAC)}
+
+    await _unload(hass, mock_config_entry_mac)
 
 
 async def test_stop_closes_connection(

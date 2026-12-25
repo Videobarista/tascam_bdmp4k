@@ -21,11 +21,10 @@ from unittest.mock import MagicMock, patch
 from pytest_homeassistant.common import async_fire_time_changed
 
 from custom_components.tascam_bdmp4k.const import DOMAIN
-from homeassistant.config_entries import SOURCE_DHCP, SOURCE_USER, ConfigEntryState
+from homeassistant.config_entries import SOURCE_USER, ConfigEntryState
 from homeassistant.const import ATTR_ENTITY_ID, CONF_HOST, CONF_MAC, CONF_PORT
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
-from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
 from homeassistant.util import dt as dt_util
 
 from .conftest import MAC
@@ -159,46 +158,6 @@ async def test_all_traffic_goes_to_the_player(hass: HomeAssistant, socket_enable
     # Wake-on-LAN is the one packet that is not sent to the player's address: a single
     # UDP datagram to the local broadcast address, holding only the player's MAC address.
     sock.sendto.assert_called_once_with(MAGIC_PACKET, ("255.255.255.255", 9))
-
-
-async def test_discovery_only_contacts_the_discovered_player(
-    hass: HomeAssistant, socket_enabled: None
-) -> None:
-    """Network discovery only checks the address Home Assistant found, on the player port."""
-    player = FakePlayer()
-    await player.start()
-    connections: list[tuple[str, int]] = []
-    open_connection = asyncio.open_connection
-
-    async def record_connection(host: str, port: int, *args: Any, **kwargs: Any) -> Any:
-        connections.append((host, port))
-        return await open_connection(host, port, *args, **kwargs)
-
-    discovery = DhcpServiceInfo(ip=LOOPBACK, hostname="", macaddress=MAC.replace(":", ""))
-    try:
-        with (
-            patch("asyncio.open_connection", new=record_connection),
-            # The fake player listens on a free port instead of 9030.
-            patch("custom_components.tascam_bdmp4k.config_flow.DEFAULT_PORT", player.port),
-        ):
-            result = await hass.config_entries.flow.async_init(
-                DOMAIN, context={"source": SOURCE_DHCP}, data=discovery
-            )
-            assert result["step_id"] == "discovery_confirm"
-            result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
-            assert result["type"] is FlowResultType.CREATE_ENTRY
-            entry = result["result"]
-            await hass.async_block_till_done()
-            assert entry.state is ConfigEntryState.LOADED
-            assert entry.data[CONF_MAC] == MAC
-
-            assert await hass.config_entries.async_unload(entry.entry_id)
-            await hass.async_block_till_done()
-    finally:
-        await player.stop()
-
-    assert set(connections) == {(LOOPBACK, player.port)}
-    assert player.received[0] == "!7?SST"
 
 
 def test_static_check_passes() -> None:

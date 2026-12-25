@@ -63,21 +63,6 @@ Adding it by hand works too:
 
 ## Configuration
 
-### Found automatically
-
-Home Assistant finds the player on your network by itself. Once the player is switched on,
-it shows up under **Settings → Devices & services** as **Discovered**: click **Add** and
-confirm. The MAC address is filled in for you, so switching the player on with
-Wake-on-LAN works straight away.
-
-Home Assistant recognises the player by the first half of its MAC address (TEAC, the
-company behind Tascam). Other TEAC, Tascam or Esoteric products share that prefix, so the
-integration first asks the device for its BD-MP4K playback status and only offers it when
-it answers. A player that is already set up is never contacted: if it got a new IP
-address, the entry follows it, and if the entry had no MAC address yet, it is added.
-
-### Adding it by hand
-
 Go to **Settings → Devices & services → Add integration** and search for
 **Tascam BD-MP4K**, or use
 [this link](https://my.home-assistant.io/redirect/config_flow_start/?domain=tascam_bdmp4k).
@@ -86,7 +71,7 @@ Go to **Settings → Devices & services → Add integration** and search for
 |---|---|
 | Host | IP address or host name of the player. |
 | Port | TCP control port. The player always uses 9030. |
-| MAC address | Optional. Needed to switch the player on with Wake-on-LAN. |
+| MAC address | Optional. Needed to switch the player on with Wake-on-LAN; also shown on the device page. |
 
 The connection is tested before the entry is created. To switch the player on from Home
 Assistant, also enable network standby / Wake-on-LAN in the player's own setup menu; without
@@ -161,10 +146,8 @@ Code style is checked with [Ruff](https://docs.astral.sh/ruff/) (configuration i
 ## Local only
 
 The integration only talks to your player, never to the internet or any other service:
-one TCP connection to the configured address and port (9030 by default). When Home
-Assistant discovers a new device with TEAC's MAC address prefix, the integration asks that
-address on port 9030 whether it is a BD-MP4K; the discovery itself is done by Home
-Assistant, which watches the local network. The single exception is Wake-on-LAN: with a MAC address set, power on sends one magic packet as a UDP
+one TCP connection to the configured address and port (9030 by default). The single
+exception is Wake-on-LAN: with a MAC address set, power on sends one magic packet as a UDP
 broadcast to port 9 on the local network. It holds only the player's MAC address and does
 not leave your network segment.
 
@@ -176,8 +159,8 @@ Two automated checks back the **Local only** badge:
   `wol.py`, and no hard-coded internet addresses. Every address comes from your
   configuration.
 - The tests run the real protocol client against a fake player and record every connection
-  during the config flow, discovery, setup, polling and commands, and check that all of
-  them go to the configured or discovered address and port, and that Wake-on-LAN sends exactly one packet to the local
+  during the config flow, setup, polling and commands, and check that all of them go to the
+  configured address and port, and that Wake-on-LAN sends exactly one packet to the local
   broadcast address. The tests can only reach 127.0.0.1, so anything else would fail.
 
 The **IoT class** badge shows the class declared in the manifest (`local_push`: the player
