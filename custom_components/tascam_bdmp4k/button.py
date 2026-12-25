@@ -125,18 +125,18 @@ BUTTONS: tuple[TascamButtonDescription, ...] = (
     TascamButtonDescription(
         key="mute_on",
         translation_key="mute_on",
+        entity_registry_enabled_default=False,
         command=CMD_MUTE_ON,
     ),
     TascamButtonDescription(
         key="mute_off",
         translation_key="mute_off",
+        entity_registry_enabled_default=False,
         command=CMD_MUTE_OFF,
     ),
-    # The media player switches the player off as well.
     TascamButtonDescription(
         key="power_off",
         translation_key="power_off",
-        entity_registry_enabled_default=False,
         command=CMD_POWER_OFF,
     ),
 )

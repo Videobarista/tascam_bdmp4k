@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.9.0
+## 2.9.1
 
 Aligned with the Gold tier of the Home Assistant quality scale.
 
@@ -14,8 +14,8 @@ Aligned with the Gold tier of the Home Assistant quality scale.
   already off is not an error
 - Changed: a player in standby shows as unavailable when no MAC address is set, because Home
   Assistant cannot switch it on. With a MAC address it still shows as off
-- Changed: Time elapsed, Current title, Display info, Menu setup and Power off (standby) are
-  disabled by default for new installations; existing entities stay as they are
+- Changed: the buttons Mute on, Mute off, Menu setup and Display info are disabled by default
+  for new installations; existing entities stay as they are
 - Changed: Playback status is a diagnostic entity and Menu setup a configuration entity
 - The log says once when the player disappears and once when it is back
 - Documentation: use cases, supported devices, automation examples and more troubleshooting

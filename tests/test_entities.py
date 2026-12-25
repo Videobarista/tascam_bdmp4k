@@ -294,7 +294,7 @@ async def test_entity_registry_defaults(
     player: FakePlayer,
     mock_config_entry: MockConfigEntry,
 ) -> None:
-    """Noisy, duplicate and rarely used entities are off by default."""
+    """The buttons few people need are off by default."""
     await _setup(hass, mock_config_entry)
     entries = er.async_entries_for_config_entry(entity_registry, mock_config_entry.entry_id)
     assert len(entries) == 24
@@ -303,9 +303,8 @@ async def test_entity_registry_defaults(
     assert disabled == {
         "button.tascam_bd_mp4k_display_info",
         "button.tascam_bd_mp4k_menu_setup",
-        "button.tascam_bd_mp4k_power_off_standby",
-        "sensor.tascam_bd_mp4k_current_title",
-        "sensor.tascam_bd_mp4k_time_elapsed",
+        "button.tascam_bd_mp4k_mute_off",
+        "button.tascam_bd_mp4k_mute_on",
     }
     categories = {
         entry.entity_id: entry.entity_category

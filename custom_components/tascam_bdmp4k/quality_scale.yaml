@@ -110,7 +110,9 @@ rules:
     comment: >-
       Used for durations and fixed states. Home Assistant has no device class for a disc
       player, for the buttons, or for chapter and title numbers.
-  entity-disabled-by-default: done
+  entity-disabled-by-default:
+    status: done
+    comment: The buttons few people need (mute on and off, setup menu, display info).
   entity-translations: done
   exception-translations: done
   icon-translations: done

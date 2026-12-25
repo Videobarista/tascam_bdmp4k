@@ -28,9 +28,6 @@ from .conftest import MAC, FakePlayer
 
 MEDIA_PLAYER = "media_player.tascam_bd_mp4k"
 
-# Several tests look at sensors that are disabled by default.
-pytestmark = pytest.mark.usefixtures("entity_registry_enabled_by_default")
-
 
 async def _setup(hass: HomeAssistant, entry: MockConfigEntry) -> None:
     entry.add_to_hass(hass)

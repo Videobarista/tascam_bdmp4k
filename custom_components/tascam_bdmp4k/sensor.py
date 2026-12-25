@@ -46,11 +46,9 @@ SENSORS: tuple[TascamSensorDescription, ...] = (
         options=list(PLAYBACK_STATUS_MAP.values()),
         value_fn=lambda data: data.playback_status,
     ),
-    # Changes at every poll while playing, and the media player has the position as well.
     TascamSensorDescription(
         key="elapsed_time",
         translation_key="elapsed_time",
-        entity_registry_enabled_default=False,
         native_unit_of_measurement=UnitOfTime.SECONDS,
         device_class=SensorDeviceClass.DURATION,
         value_fn=lambda data: data.elapsed,
@@ -70,7 +68,6 @@ SENSORS: tuple[TascamSensorDescription, ...] = (
     TascamSensorDescription(
         key="current_title",
         translation_key="current_title",
-        entity_registry_enabled_default=False,
         value_fn=lambda data: data.current_title,
     ),
 )

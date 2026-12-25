@@ -52,19 +52,19 @@ All entities belong to one device, **Tascam BD-MP4K**.
 | Disc status | Sensor (enum) | No disc, disc present, loading disc, unknown disc, tray open, tray closed, tray error. |
 | Playback status | Sensor (enum, diagnostic) | The player's exact mode: playing, paused, stopped, slow or search forward/reverse, and the menus. |
 | Time remaining | Sensor (duration, s) | Numeric, so it works in templates and automations. Unknown when nothing plays. |
-| Time elapsed ¹ | Sensor (duration, s) | The same position as the media player shows, as a separate sensor. |
+| Time elapsed | Sensor (duration, s) | The same position as the media player shows, as a separate sensor. |
 | Current chapter | Sensor | Chapter (or file) number. |
-| Current title ¹ | Sensor | Title (or CD track) number. |
+| Current title | Sensor | Title (or CD track) number. |
 | Tray open / Tray close | Button | Disc tray. |
 | Arrow up / down / left / right | Button | Move the cursor in menus. |
 | Menu home, enter, return, top (disc), popup | Button | Menu navigation. |
 | Menu setup ¹ | Button (configuration) | Opens the player's setup menu. |
 | Display info ¹ | Button | On-screen information. |
 | Subtitle next | Button | Next subtitle language. |
-| Mute on / Mute off | Button | Audio mute. |
-| Power off (standby) ¹ | Button | Puts the player in standby, like the media player does. |
+| Mute on / Mute off ¹ | Button | Audio mute. |
+| Power off (standby) | Button | Puts the player in standby, like the media player does. |
 
-¹ Disabled by default, because few people need it or because the media player shows the same.
+¹ Disabled by default, because few people need it.
 Enable it on the device page: open the entity, then its settings. Entities you already had
 stay as they are.
 
