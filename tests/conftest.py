@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Generator
+from collections.abc import AsyncGenerator, Callable, Generator
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -16,6 +16,7 @@ from custom_components.tascam_bdmp4k.protocol import (
     TascamNackError,
 )
 from homeassistant.const import CONF_HOST, CONF_MAC, CONF_PORT
+from homeassistant.core import HomeAssistant
 
 # Documentation address (RFC 5737) and a made-up MAC address only.
 HOST = "192.0.2.20"
@@ -76,6 +77,23 @@ def auto_enable_custom_integrations(enable_custom_integrations: None) -> None:
     """Let Home Assistant load the integration from custom_components."""
 
 
+@pytest.fixture(autouse=True)
+def fail_on_reported_usage(caplog: pytest.LogCaptureFixture) -> Generator[None]:
+    """Fail a test when Home Assistant reports outdated code in this integration.
+
+    Home Assistant only logs a warning for something it will stop supporting, which is
+    easy to miss in the test output.
+    """
+    yield
+    reports = [
+        record.getMessage()
+        for phase in ("setup", "call")
+        for record in caplog.get_records(phase)
+        if f"custom integration '{DOMAIN}'" in record.getMessage()
+    ]
+    assert not reports, reports
+
+
 @pytest.fixture
 def player() -> Generator[FakePlayer]:
     """Patch the protocol client everywhere it is created; return the fake player."""
@@ -91,12 +109,18 @@ def player() -> Generator[FakePlayer]:
 
 
 @pytest.fixture
-def mock_setup_entry() -> Generator[AsyncMock]:
-    """Skip setting up the entry, for config flow tests."""
-    with patch(
-        "custom_components.tascam_bdmp4k.async_setup_entry", return_value=True
-    ) as setup_entry:
+async def mock_setup_entry(hass: HomeAssistant) -> AsyncGenerator[AsyncMock]:
+    """Skip setting up and unloading the entry, for config flow tests."""
+    with (
+        patch(
+            "custom_components.tascam_bdmp4k.async_setup_entry", return_value=True
+        ) as setup_entry,
+        patch("custom_components.tascam_bdmp4k.async_unload_entry", return_value=True),
+    ):
         yield setup_entry
+        # Unload while unloading is still faked, not when Home Assistant stops.
+        for entry in hass.config_entries.async_loaded_entries(DOMAIN):
+            await hass.config_entries.async_unload(entry.entry_id)
 
 
 @pytest.fixture

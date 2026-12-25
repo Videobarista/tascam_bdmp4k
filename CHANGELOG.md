@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.9.2
+
+- Fixed: Home Assistant logged a warning about outdated code when a MAC address was set. It
+  did no harm, but would have stopped working in Home Assistant 2027.12
+- Tests fail from now on when Home Assistant reports outdated code in the integration
+- Added: the OpenSSF Scorecard check and badge
+
 ## 2.9.1
 
 Aligned with the Gold tier of the Home Assistant quality scale.

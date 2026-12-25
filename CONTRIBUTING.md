@@ -35,12 +35,16 @@ Ruff is configured in `ruff.toml`, in line with Home Assistant core style, and i
 Bandit security rules (`S`). The tests use Home Assistant's own test package,
 `pytest-homeassistant`, pinned to the same version as `homeassistant` in
 `requirements_test.txt`; update both together. The protocol tests talk to a fake player on
-127.0.0.1, so no hardware is needed. The tests fail when they cover less than 96% of the code.
+127.0.0.1, so no hardware is needed. The tests fail when they cover less than 96% of the code,
+and when Home Assistant reports outdated code in the integration.
 
 The local-only check (`scripts/check_local_only.py`, standard library only) fails if the
 integration could reach anything other than the configured player. If a change really
 needs a new exception, add it to the settings block at the top of the script with an
 explanation; never loosen the rules in general.
+
+The [OpenSSF Scorecard](https://scorecard.dev/) rates the security of the repository itself, such
+as pinned actions and workflow permissions. It runs after every push to `main` and once a week.
 
 ## Protocol documentation
 

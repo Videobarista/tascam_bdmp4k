@@ -26,16 +26,16 @@ class TascamEntity(CoordinatorEntity[TascamCoordinator]):
         super().__init__(coordinator)
         entry = coordinator.config_entry
         self._attr_unique_id = f"{entry.entry_id}_{key}"
+        # The MAC address, when set for Wake-on-LAN, is shown on the device page. It
+        # was validated and normalized to aa:bb:cc:dd:ee:ff in the config flow.
+        mac = entry.data.get(CONF_MAC)
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, entry.entry_id)},
+            connections={(CONNECTION_NETWORK_MAC, mac)} if mac else set(),
             name=DEFAULT_NAME,
             manufacturer=MANUFACTURER,
             model=MODEL,
         )
-        # The MAC address, when set for Wake-on-LAN, is shown on the device page. It
-        # was validated and normalized to aa:bb:cc:dd:ee:ff in the config flow.
-        if mac := entry.data.get(CONF_MAC):
-            self._attr_device_info["connections"] = {(CONNECTION_NETWORK_MAC, mac)}
 
     @property
     def available(self) -> bool:
