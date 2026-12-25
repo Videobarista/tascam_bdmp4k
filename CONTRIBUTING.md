@@ -38,6 +38,15 @@ Bandit security rules (`S`). The tests use Home Assistant's own test package,
 127.0.0.1, so no hardware is needed. The tests fail when they cover less than 96% of the code,
 and when Home Assistant reports outdated code in the integration.
 
+`tests/test_fuzz.py` feeds random and damaged messages to the protocol parser and takes less
+than a second. After a change to the parser, a longer search with
+[Atheris](https://github.com/google/atheris) is useful (Python 3.11 to 3.13):
+
+```bash
+pip install atheris
+python tests/fuzz/fuzz_protocol.py -max_total_time=60
+```
+
 The local-only check (`scripts/check_local_only.py`, standard library only) fails if the
 integration could reach anything other than the configured player. If a change really
 needs a new exception, add it to the settings block at the top of the script with an

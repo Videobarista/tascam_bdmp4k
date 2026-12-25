@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.9.3
+
+- Added: a fuzz test that feeds random and damaged messages to the protocol parser in every
+  test run, and can be run by hand with Atheris
+- CI: the HACS, hassfest and Ruff actions are pinned to an exact version
+- No changes to the integration itself
+
 ## 2.9.2
 
 - Fixed: Home Assistant logged a warning about outdated code when a MAC address was set. It

@@ -37,7 +37,8 @@ you prefer otherwise.
   value from Home Assistant or a user can reach the protocol.
 - Everything the player sends is treated as untrusted. Messages longer than the protocol's
   600-byte maximum are dropped, unknown codes show as *unknown*, and the receive buffer stays
-  bounded whatever the device sends.
+  bounded whatever the device sends. Every test run feeds the parser thousands of random and
+  damaged messages (`tests/test_fuzz.py`).
 - Host, port and MAC address are validated before any connection is made, both when a player
   is added and when it is reconfigured.
 - Commands keep the protocol's 30 ms minimum interval. A player in standby is contacted once
