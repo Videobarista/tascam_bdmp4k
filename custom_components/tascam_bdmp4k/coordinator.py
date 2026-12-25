@@ -97,7 +97,27 @@ class TascamCoordinator(DataUpdateCoordinator[TascamState]):
             update_interval=timedelta(seconds=DEFAULT_SCAN_INTERVAL),
         )
         self.client = client
+        # Whether the player answered last time; None until the first poll.
+        self._reachable: bool | None = None
         client.set_notification_callback(self._handle_notification)
+
+    @callback
+    def _set_reachable(self, reachable: bool) -> None:
+        """Log once when the player disappears and once when it is back."""
+        if reachable == self._reachable:
+            return
+        if not reachable:
+            _LOGGER.info("%s is in standby or cannot be reached", self.config_entry.title)
+        elif self._reachable is not None:
+            _LOGGER.info("%s is back online", self.config_entry.title)
+        self._reachable = reachable
+
+    @callback
+    def _publish_notification(self, state: TascamState) -> None:
+        """Publish a state that was changed by a notification."""
+        state.available = True
+        self._set_reachable(True)
+        self.async_set_updated_data(state)
 
     @callback
     def _handle_notification(self, message: str) -> None:
@@ -119,8 +139,7 @@ class TascamCoordinator(DataUpdateCoordinator[TascamState]):
                 return
             state.raw["status"] = code
             state.playback_status = status
-            state.available = True
-            self.async_set_updated_data(state)
+            self._publish_notification(state)
             # Fetch times and chapter numbers for the new transport state.
             self.hass.async_create_task(self.async_request_refresh())
         elif body.startswith("MST"):
@@ -132,22 +151,19 @@ class TascamCoordinator(DataUpdateCoordinator[TascamState]):
                 return
             state.raw["disc"] = code
             state.disc_status = disc
-            state.available = True
-            self.async_set_updated_data(state)
+            self._publish_notification(state)
         elif (value := strip_prefix(body, CHAPTER_PREFIXES)) is not None:
             chapter = parse_number(value)
             if state.available and chapter == state.current_chapter:
                 return
             state.current_chapter = chapter
-            state.available = True
-            self.async_set_updated_data(state)
+            self._publish_notification(state)
         elif (value := strip_prefix(body, TITLE_PREFIXES)) is not None:
             title = parse_number(value)
             if state.available and title == state.current_title:
                 return
             state.current_title = title
-            state.available = True
-            self.async_set_updated_data(state)
+            self._publish_notification(state)
         elif strip_prefix(body, TOTAL_PREFIXES) is not None:
             return
         else:
@@ -170,6 +186,12 @@ class TascamCoordinator(DataUpdateCoordinator[TascamState]):
 
     async def _async_update_data(self) -> TascamState:
         """Fetch the current state from the device."""
+        state = await self._fetch_state()
+        self._set_reachable(state.available)
+        return state
+
+    async def _fetch_state(self) -> TascamState:
+        """Ask the player for everything that applies to its current mode."""
         state = TascamState()
         # What the last poll or notification showed, while the player was reachable.
         previous = self.data if self.data is not None and self.data.available else None

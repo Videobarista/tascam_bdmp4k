@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.tascam_bdmp4k.const import DEFAULT_PORT, DOMAIN
 from custom_components.tascam_bdmp4k.protocol import TascamConnectionError
-from homeassistant.config_entries import SOURCE_USER
+from homeassistant.config_entries import SOURCE_USER, ConfigFlowResult
 from homeassistant.const import CONF_HOST, CONF_MAC, CONF_PORT
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
@@ -15,6 +17,8 @@ from homeassistant.data_entry_flow import FlowResultType
 from .conftest import HOST, MAC, FakePlayer
 
 pytestmark = pytest.mark.usefixtures("mock_setup_entry")
+
+NEW_HOST = "192.0.2.21"
 
 
 async def test_user_flow(hass: HomeAssistant, player: FakePlayer) -> None:
@@ -138,4 +142,123 @@ async def test_user_flow_invalid_port(hass: HomeAssistant, player: FakePlayer, p
     )
     assert result["type"] is FlowResultType.FORM
     assert result["errors"] == {CONF_PORT: "invalid_port"}
+    player.client.async_connect.assert_not_awaited()
+
+
+async def _reconfigure(
+    hass: HomeAssistant, entry: MockConfigEntry, user_input: dict[str, Any]
+) -> ConfigFlowResult:
+    """Open the reconfigure form of an entry and submit it."""
+    if hass.config_entries.async_get_entry(entry.entry_id) is None:
+        entry.add_to_hass(hass)
+    result = await entry.start_reconfigure_flow(hass)
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "reconfigure"
+    assert result["errors"] == {}
+    return await hass.config_entries.flow.async_configure(result["flow_id"], user_input)
+
+
+async def test_reconfigure_address(
+    hass: HomeAssistant, player: FakePlayer, mock_config_entry_mac: MockConfigEntry
+) -> None:
+    """A new address is tested and stored, and the unique ID follows it."""
+    result = await _reconfigure(
+        hass, mock_config_entry_mac, {CONF_HOST: f" {NEW_HOST} ", CONF_PORT: 9031, CONF_MAC: MAC}
+    )
+    await hass.async_block_till_done()
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reconfigure_successful"
+    assert mock_config_entry_mac.data == {CONF_HOST: NEW_HOST, CONF_PORT: 9031, CONF_MAC: MAC}
+    assert mock_config_entry_mac.unique_id == f"{NEW_HOST}:9031"
+    player.client.async_connect.assert_awaited_once()
+    player.client.async_disconnect.assert_awaited_once()
+
+
+async def test_reconfigure_mac_while_in_standby(
+    hass: HomeAssistant, player: FakePlayer, mock_config_entry: MockConfigEntry
+) -> None:
+    """With an unchanged address the player is not contacted, so it may be in standby."""
+    result = await _reconfigure(
+        hass,
+        mock_config_entry,
+        {CONF_HOST: HOST, CONF_PORT: DEFAULT_PORT, CONF_MAC: "00-11-22-33-44-55"},
+    )
+    await hass.async_block_till_done()
+    assert result["reason"] == "reconfigure_successful"
+    assert mock_config_entry.data[CONF_MAC] == MAC
+    assert mock_config_entry.unique_id == f"{HOST}:{DEFAULT_PORT}"
+    player.client.async_connect.assert_not_awaited()
+
+
+async def test_reconfigure_removes_mac(
+    hass: HomeAssistant, player: FakePlayer, mock_config_entry_mac: MockConfigEntry
+) -> None:
+    """Leaving the MAC address empty removes it."""
+    result = await _reconfigure(
+        hass, mock_config_entry_mac, {CONF_HOST: HOST, CONF_PORT: DEFAULT_PORT}
+    )
+    await hass.async_block_till_done()
+    assert result["reason"] == "reconfigure_successful"
+    assert mock_config_entry_mac.data == {CONF_HOST: HOST, CONF_PORT: DEFAULT_PORT}
+
+
+async def test_reconfigure_to_address_of_other_player(
+    hass: HomeAssistant, player: FakePlayer, mock_config_entry: MockConfigEntry
+) -> None:
+    """An address that another entry uses is refused."""
+    MockConfigEntry(
+        domain=DOMAIN,
+        unique_id=f"{NEW_HOST}:{DEFAULT_PORT}",
+        data={CONF_HOST: NEW_HOST, CONF_PORT: DEFAULT_PORT},
+    ).add_to_hass(hass)
+    result = await _reconfigure(
+        hass, mock_config_entry, {CONF_HOST: NEW_HOST, CONF_PORT: DEFAULT_PORT}
+    )
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+    assert mock_config_entry.data[CONF_HOST] == HOST
+    player.client.async_connect.assert_not_awaited()
+
+
+@pytest.mark.parametrize(
+    ("side_effect", "error"),
+    [(TascamConnectionError("refused"), "cannot_connect"), (RuntimeError("boom"), "unknown")],
+)
+async def test_reconfigure_connection_errors(
+    hass: HomeAssistant,
+    player: FakePlayer,
+    mock_config_entry: MockConfigEntry,
+    side_effect: Exception,
+    error: str,
+) -> None:
+    """A new address that does not answer changes nothing, and can be tried again."""
+    player.client.async_connect.side_effect = side_effect
+    user_input = {CONF_HOST: NEW_HOST, CONF_PORT: DEFAULT_PORT}
+    result = await _reconfigure(hass, mock_config_entry, user_input)
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": error}
+    assert mock_config_entry.data[CONF_HOST] == HOST
+
+    player.client.async_connect.side_effect = None
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], user_input)
+    await hass.async_block_till_done()
+    assert result["reason"] == "reconfigure_successful"
+    assert mock_config_entry.data[CONF_HOST] == NEW_HOST
+
+
+async def test_reconfigure_invalid_input(
+    hass: HomeAssistant, player: FakePlayer, mock_config_entry: MockConfigEntry
+) -> None:
+    """The same checks apply as when adding a player."""
+    result = await _reconfigure(
+        hass,
+        mock_config_entry,
+        {CONF_HOST: "http://player/", CONF_PORT: 0, CONF_MAC: "not-a-mac"},
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {
+        CONF_HOST: "invalid_host",
+        CONF_PORT: "invalid_port",
+        CONF_MAC: "invalid_mac",
+    }
     player.client.async_connect.assert_not_awaited()

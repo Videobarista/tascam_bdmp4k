@@ -1,5 +1,26 @@
 # Changelog
 
+## 2.9.0
+
+Aligned with the Gold tier of the Home Assistant quality scale.
+
+- Added: **Reconfigure** changes the address, port or MAC address of a player without
+  removing it
+- Added: **Download diagnostics** on the device page, without the player's address and MAC
+  address
+- Added: icons that follow the disc and playback status
+- Changed: a command that fails now shows a message (in English or Dutch) and stops the
+  automation it is in; before, it only left a line in the log. Switching off a player that is
+  already off is not an error
+- Changed: a player in standby shows as unavailable when no MAC address is set, because Home
+  Assistant cannot switch it on. With a MAC address it still shows as off
+- Changed: Time elapsed, Current title, Display info, Menu setup and Power off (standby) are
+  disabled by default for new installations; existing entities stay as they are
+- Changed: Playback status is a diagnostic entity and Menu setup a configuration entity
+- The log says once when the player disappears and once when it is back
+- Documentation: use cases, supported devices, automation examples and more troubleshooting
+- Tests cover all code of the integration
+
 ## 2.8.0
 
 - Added: the player's MAC address, when set for Wake-on-LAN, is shown on its device page

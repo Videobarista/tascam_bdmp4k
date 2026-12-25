@@ -14,6 +14,20 @@
           "port": "TCP control port. The player always uses 9030.",
           "mac": "Needed to switch the player on with Wake-on-LAN, for example aa:bb:cc:dd:ee:ff. Also enable network standby on the player itself."
         }
+      },
+      "reconfigure": {
+        "title": "Change the Tascam BD-MP4K",
+        "description": "Change the network address or MAC address of your player. A new address is tested first, so switch the player on before you change it.",
+        "data": {
+          "host": "Host",
+          "port": "Port",
+          "mac": "MAC address (optional)"
+        },
+        "data_description": {
+          "host": "IP address or host name of the player.",
+          "port": "TCP control port. The player always uses 9030.",
+          "mac": "Needed to switch the player on with Wake-on-LAN, for example aa:bb:cc:dd:ee:ff. Also enable network standby on the player itself."
+        }
       }
     },
     "error": {
@@ -24,7 +38,8 @@
       "unknown": "Unexpected error"
     },
     "abort": {
-      "already_configured": "Device is already configured"
+      "already_configured": "Device is already configured",
+      "reconfigure_successful": "The player's settings were changed"
     }
   },
   "entity": {
@@ -122,6 +137,23 @@
       "power_off": {
         "name": "Power off (standby)"
       }
+    }
+  },
+  "exceptions": {
+    "command_refused": {
+      "message": "The player refused this command. It does not work in the current mode, for example skipping a chapter while nothing is playing."
+    },
+    "no_mac_address": {
+      "message": "The player's MAC address is not set, so it cannot be switched on with Wake-on-LAN."
+    },
+    "player_busy": {
+      "message": "The player is busy, for example loading a disc. Try again in a moment."
+    },
+    "player_unreachable": {
+      "message": "The player is switched off or cannot be reached."
+    },
+    "wake_on_lan_failed": {
+      "message": "The Wake-on-LAN packet could not be sent: {error}"
     }
   }
 }

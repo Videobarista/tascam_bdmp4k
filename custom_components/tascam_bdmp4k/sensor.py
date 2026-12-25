@@ -10,13 +10,16 @@ from homeassistant.components.sensor import (
     SensorEntity,
     SensorEntityDescription,
 )
-from homeassistant.const import UnitOfTime
+from homeassistant.const import EntityCategory, UnitOfTime
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import DISC_STATUS_MAP, PLAYBACK_STATUS_MAP
 from .coordinator import TascamConfigEntry, TascamCoordinator, TascamState
 from .entity import TascamEntity
+
+# Read-only: the coordinator fetches the data for all sensors at once.
+PARALLEL_UPDATES = 0
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -36,14 +39,18 @@ SENSORS: tuple[TascamSensorDescription, ...] = (
     ),
     TascamSensorDescription(
         key="playback_status",
+        # The media player shows the state for daily use; this is the player's exact mode.
         translation_key="playback_status",
+        entity_category=EntityCategory.DIAGNOSTIC,
         device_class=SensorDeviceClass.ENUM,
         options=list(PLAYBACK_STATUS_MAP.values()),
         value_fn=lambda data: data.playback_status,
     ),
+    # Changes at every poll while playing, and the media player has the position as well.
     TascamSensorDescription(
         key="elapsed_time",
         translation_key="elapsed_time",
+        entity_registry_enabled_default=False,
         native_unit_of_measurement=UnitOfTime.SECONDS,
         device_class=SensorDeviceClass.DURATION,
         value_fn=lambda data: data.elapsed,
@@ -63,6 +70,7 @@ SENSORS: tuple[TascamSensorDescription, ...] = (
     TascamSensorDescription(
         key="current_title",
         translation_key="current_title",
+        entity_registry_enabled_default=False,
         value_fn=lambda data: data.current_title,
     ),
 )

@@ -8,3 +8,7 @@ testpaths = ["tests"]
 
 [tool.coverage.run]
 source = ["custom_components.tascam_bdmp4k"]
+
+[tool.coverage.report]
+# The quality scale asks for more than 95% (rule test-coverage).
+fail_under = 96

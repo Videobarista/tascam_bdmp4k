@@ -10,7 +10,11 @@ import pytest
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.tascam_bdmp4k.const import DEFAULT_PORT, DOMAIN
-from custom_components.tascam_bdmp4k.protocol import TascamConnectionError, TascamNackError
+from custom_components.tascam_bdmp4k.protocol import (
+    TascamBusyError,
+    TascamConnectionError,
+    TascamNackError,
+)
 from homeassistant.const import CONF_HOST, CONF_MAC, CONF_PORT
 
 # Documentation address (RFC 5737) and a made-up MAC address only.
@@ -38,9 +42,12 @@ class FakePlayer:
         self.answers: dict[str, str] = dict(PLAYING_ANSWERS)
         self.reachable = True
         self.failing: set[str] = set()
+        self.refusing: set[str] = set()
+        self.busy: set[str] = set()
         self.sent: list[str] = []
         self.notify: Callable[[str], None] | None = None
         self.client = MagicMock()
+        self.client.connected = True
         self.client.async_connect = AsyncMock()
         self.client.async_disconnect = AsyncMock()
         self.client.async_send = AsyncMock(side_effect=self._send)
@@ -53,6 +60,10 @@ class FakePlayer:
         if not self.reachable or command in self.failing:
             raise TascamConnectionError(f"No reply to {command}")
         self.sent.append(command)
+        if command in self.busy:
+            raise TascamBusyError("Device replied @0BDERBUSY")
+        if command in self.refusing:
+            raise TascamNackError("Device replied nack")
         if not command.startswith("!7?"):
             return None
         if (answer := self.answers.get(command)) is None:

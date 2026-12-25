@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from datetime import datetime
-import logging
 
 from homeassistant.components.media_player import (
     MediaPlayerEntity,
@@ -13,6 +12,7 @@ from homeassistant.components.media_player import (
 )
 from homeassistant.const import CONF_MAC
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import (
@@ -22,13 +22,15 @@ from .const import (
     CMD_SKIP_NEXT,
     CMD_SKIP_PREV,
     CMD_STOP,
+    DOMAIN,
 )
 from .coordinator import TascamConfigEntry, TascamCoordinator
 from .entity import TascamEntity
-from .protocol import TascamError
 from .wol import async_send_magic_packet
 
-_LOGGER = logging.getLogger(__name__)
+# No limit here: the client sends one command at a time for all entities together and
+# keeps the interval from the protocol, so waiting for a refresh would only add delay.
+PARALLEL_UPDATES = 0
 
 STATE_MAP = {
     "playing": MediaPlayerState.PLAYING,
@@ -77,8 +79,12 @@ class TascamMediaPlayer(TascamEntity, MediaPlayerEntity):
 
     @property
     def available(self) -> bool:
-        """Keep the player available so it can report the off state."""
-        return self.coordinator.last_update_success
+        """Return True if the player can be used from Home Assistant.
+
+        With a MAC address an unreachable player can be switched on, so it is shown as
+        off. Without one nothing can be done with it, so it is unavailable.
+        """
+        return super().available or (self.coordinator.last_update_success and self._mac is not None)
 
     @property
     def state(self) -> MediaPlayerState:
@@ -107,45 +113,41 @@ class TascamMediaPlayer(TascamEntity, MediaPlayerEntity):
             return None
         return data.elapsed + data.remaining
 
-    async def _async_send(self, command: str) -> None:
-        """Send a command and refresh the state."""
-        try:
-            await self.coordinator.client.async_send(command)
-        except TascamError as err:
-            if not self.coordinator.data.available:
-                # The player is powered off; a failed command is expected.
-                _LOGGER.debug("Command %s skipped, off: %s", command, err)
-            else:
-                _LOGGER.warning("Command %s failed: %s", command, err)
-        await self.coordinator.async_request_refresh()
-
     async def async_media_play(self) -> None:
         """Send the play command."""
-        await self._async_send(CMD_PLAY)
+        await self._async_send_command(CMD_PLAY)
 
     async def async_media_pause(self) -> None:
         """Send the pause command."""
-        await self._async_send(CMD_PAUSE)
+        await self._async_send_command(CMD_PAUSE)
 
     async def async_media_stop(self) -> None:
         """Send the stop command."""
-        await self._async_send(CMD_STOP)
+        await self._async_send_command(CMD_STOP)
 
     async def async_media_next_track(self) -> None:
         """Skip to the next chapter or file."""
-        await self._async_send(CMD_SKIP_NEXT)
+        await self._async_send_command(CMD_SKIP_NEXT)
 
     async def async_media_previous_track(self) -> None:
         """Skip to the previous chapter or file."""
-        await self._async_send(CMD_SKIP_PREV)
+        await self._async_send_command(CMD_SKIP_PREV)
 
     async def async_turn_off(self) -> None:
         """Put the device in standby."""
-        await self._async_send(CMD_POWER_OFF)
+        await self._async_send_command(CMD_POWER_OFF)
 
     async def async_turn_on(self) -> None:
         """Wake the device using Wake-on-LAN."""
         if self._mac is None:
-            return
-        await async_send_magic_packet(self.hass, self._mac)
+            # Not offered in Home Assistant without a MAC address; see __init__.
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="no_mac_address")
+        try:
+            await async_send_magic_packet(self.hass, self._mac)
+        except OSError as err:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="wake_on_lan_failed",
+                translation_placeholders={"error": str(err)},
+            ) from err
         await self.coordinator.async_request_refresh()

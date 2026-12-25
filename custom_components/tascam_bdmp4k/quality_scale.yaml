@@ -2,7 +2,8 @@
 # https://developers.home-assistant.io/docs/core/integration-quality-scale/
 #
 # Custom integrations are not graded by Home Assistant; this file records how the
-# integration aligns with the Bronze tier. Higher tiers are not claimed.
+# integration aligns with the Gold tier, which includes Bronze and Silver. Platinum is
+# not claimed.
 rules:
   # Bronze
   action-setup:
@@ -50,3 +51,75 @@ rules:
       an unreachable player shows as off, so it can still be switched on with
       Wake-on-LAN, instead of failing setup and retrying.
   unique-config-entry: done
+
+  # Silver
+  action-exceptions:
+    status: done
+    comment: >-
+      A command that fails raises an error. The one exception is switching off a player
+      that cannot be reached, because it is off already.
+  config-entry-unloading: done
+  docs-configuration-parameters:
+    status: exempt
+    comment: The integration has no options flow.
+  docs-installation-parameters: done
+  entity-unavailable:
+    status: done
+    comment: >-
+      With a MAC address the media player shows off in standby, because Wake-on-LAN can
+      switch it on; without one it is unavailable, like all other entities.
+  integration-owner: done
+  log-when-unavailable: done
+  parallel-updates:
+    status: done
+    comment: >-
+      Unlimited on every platform; the protocol client sends one command at a time and
+      keeps the interval from the specification for all entities together.
+  reauthentication-flow:
+    status: exempt
+    comment: The player has no login.
+  test-coverage: done
+
+  # Gold
+  devices:
+    status: done
+    comment: The protocol does not provide a serial number or firmware version.
+  diagnostics: done
+  discovery-update-info:
+    status: exempt
+    comment: The player is not discovered; see discovery.
+  discovery:
+    status: exempt
+    comment: >-
+      The protocol specification has no discovery (mDNS or SSDP). DHCP discovery on
+      TEAC's MAC address prefix was built in 2.7.0 and removed in 2.8.0: Home Assistant
+      did not see the player, although it uses DHCP on the same network segment.
+  docs-data-update: done
+  docs-examples: done
+  docs-known-limitations: done
+  docs-supported-devices: done
+  docs-supported-functions: done
+  docs-troubleshooting: done
+  docs-use-cases: done
+  dynamic-devices:
+    status: exempt
+    comment: One config entry is one player.
+  entity-category: done
+  entity-device-class:
+    status: done
+    comment: >-
+      Used for durations and fixed states. Home Assistant has no device class for a disc
+      player, for the buttons, or for chapter and title numbers.
+  entity-disabled-by-default: done
+  entity-translations: done
+  exception-translations: done
+  icon-translations: done
+  reconfiguration-flow: done
+  repair-issues:
+    status: exempt
+    comment: >-
+      There is nothing to repair that the integration can recognise: an unreachable
+      player is normally just in standby.
+  stale-devices:
+    status: exempt
+    comment: One config entry is one player; the device is removed with the entry.

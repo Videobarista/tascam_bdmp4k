@@ -20,8 +20,31 @@
       "power_off": {"default": "mdi:power"}
     },
     "sensor": {
-      "disc_status": {"default": "mdi:disc"},
-      "playback_status": {"default": "mdi:play-circle-outline"},
+      "disc_status": {
+        "default": "mdi:disc",
+        "state": {
+          "no_disc": "mdi:tray",
+          "unformatted": "mdi:disc-alert",
+          "tray_open": "mdi:eject",
+          "tray_error": "mdi:alert-circle-outline",
+          "loading": "mdi:loading"
+        }
+      },
+      "playback_status": {
+        "default": "mdi:play-circle-outline",
+        "state": {
+          "paused": "mdi:pause-circle-outline",
+          "stopped": "mdi:stop-circle-outline",
+          "slow_reverse": "mdi:step-backward",
+          "slow_forward": "mdi:step-forward",
+          "search_reverse": "mdi:rewind",
+          "search_forward": "mdi:fast-forward",
+          "setup": "mdi:cog",
+          "media_center": "mdi:folder-play-outline",
+          "track_menu": "mdi:menu",
+          "home_menu": "mdi:home"
+        }
+      },
       "elapsed_time": {"default": "mdi:timer-outline"},
       "remaining_time": {"default": "mdi:timer-sand"},
       "current_chapter": {"default": "mdi:bookmark-outline"},

@@ -7,8 +7,8 @@ newest release before reporting an issue.
 
 | Version | Supported |
 | ------- | --------- |
-| 2.8.x   | Yes       |
-| < 2.8   | No        |
+| 2.9.x   | Yes       |
+| < 2.9   | No        |
 
 ## Reporting a vulnerability
 
@@ -38,10 +38,12 @@ you prefer otherwise.
 - Everything the player sends is treated as untrusted. Messages longer than the protocol's
   600-byte maximum are dropped, unknown codes show as *unknown*, and the receive buffer stays
   bounded whatever the device sends.
-- Host, port and MAC address are validated in the config flow before any connection is made.
+- Host, port and MAC address are validated before any connection is made, both when a player
+  is added and when it is reconfigured.
 - Commands keep the protocol's 30 ms minimum interval. A player in standby is contacted once
   per poll, without retries, and status notifications that change nothing are ignored.
 - Logs contain protocol messages and the player's address only; no MAC address is logged.
+- Diagnostics leave out the player's address and MAC address, so the file can be shared.
 
 ## What only your network can protect
 

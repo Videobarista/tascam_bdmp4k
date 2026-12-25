@@ -18,7 +18,7 @@ import shutil
 from typing import Any
 from unittest.mock import MagicMock, patch
 
-from pytest_homeassistant.common import async_fire_time_changed
+from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
 from custom_components.tascam_bdmp4k.const import DOMAIN
 from homeassistant.config_entries import SOURCE_USER, ConfigEntryState
@@ -158,6 +158,52 @@ async def test_all_traffic_goes_to_the_player(hass: HomeAssistant, socket_enable
     # Wake-on-LAN is the one packet that is not sent to the player's address: a single
     # UDP datagram to the local broadcast address, holding only the player's MAC address.
     sock.sendto.assert_called_once_with(MAGIC_PACKET, ("255.255.255.255", 9))
+
+
+async def test_reconfigure_only_contacts_the_new_address(
+    hass: HomeAssistant, socket_enabled: None
+) -> None:
+    """Changing the address contacts the old and the new address, and nothing else."""
+    old, new = FakePlayer(), FakePlayer()
+    await old.start()
+    await new.start()
+    connections: list[tuple[str, int]] = []
+    open_connection = asyncio.open_connection
+
+    async def record_connection(host: str, port: int, *args: Any, **kwargs: Any) -> Any:
+        connections.append((host, port))
+        return await open_connection(host, port, *args, **kwargs)
+
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="Tascam BD-MP4K",
+        unique_id=f"{LOOPBACK}:{old.port}",
+        data={CONF_HOST: LOOPBACK, CONF_PORT: old.port},
+    )
+    entry.add_to_hass(hass)
+    try:
+        with patch("asyncio.open_connection", new=record_connection):
+            assert await hass.config_entries.async_setup(entry.entry_id)
+            await hass.async_block_till_done()
+            assert set(connections) == {(LOOPBACK, old.port)}
+            connections.clear()
+
+            result = await entry.start_reconfigure_flow(hass)
+            result = await hass.config_entries.flow.async_configure(
+                result["flow_id"], {CONF_HOST: LOOPBACK, CONF_PORT: new.port}
+            )
+            assert result["reason"] == "reconfigure_successful"
+            await hass.async_block_till_done()
+            assert entry.state is ConfigEntryState.LOADED
+            assert hass.states.get(MEDIA_PLAYER).state == "playing"
+
+            assert await hass.config_entries.async_unload(entry.entry_id)
+            await hass.async_block_till_done()
+    finally:
+        await old.stop()
+        await new.stop()
+
+    assert set(connections) == {(LOOPBACK, new.port)}
 
 
 def test_static_check_passes() -> None:

@@ -2,24 +2,34 @@
 
 from __future__ import annotations
 
+import logging
 from unittest.mock import AsyncMock, call, patch
 
+import pytest
 from pytest_homeassistant.common import MockConfigEntry
 
-from custom_components.tascam_bdmp4k.const import DOMAIN
+from custom_components.tascam_bdmp4k.const import DEFAULT_PORT, DOMAIN
+from custom_components.tascam_bdmp4k.coordinator import TascamCoordinator
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import (
+    CONF_HOST,
+    CONF_MAC,
+    CONF_PORT,
     EVENT_HOMEASSISTANT_STOP,
     STATE_OFF,
     STATE_UNAVAILABLE,
     STATE_UNKNOWN,
 )
 from homeassistant.core import HomeAssistant
+from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import device_registry as dr
 
 from .conftest import MAC, FakePlayer
 
 MEDIA_PLAYER = "media_player.tascam_bd_mp4k"
+
+# Several tests look at sensors that are disabled by default.
+pytestmark = pytest.mark.usefixtures("entity_registry_enabled_by_default")
 
 
 async def _setup(hass: HomeAssistant, entry: MockConfigEntry) -> None:
@@ -113,14 +123,28 @@ async def test_stop_listener_removed_on_unload(
     player.client.async_disconnect.assert_not_awaited()
 
 
+@pytest.mark.parametrize(
+    ("entry_fixture", "state"),
+    [
+        # With a MAC address it can be switched on, so it is off.
+        ("mock_config_entry_mac", STATE_OFF),
+        # Without one nothing can be done with it.
+        ("mock_config_entry", STATE_UNAVAILABLE),
+    ],
+)
 async def test_setup_while_player_is_off(
-    hass: HomeAssistant, player: FakePlayer, mock_config_entry: MockConfigEntry
+    hass: HomeAssistant,
+    player: FakePlayer,
+    request: pytest.FixtureRequest,
+    entry_fixture: str,
+    state: str,
 ) -> None:
-    """An unreachable player still loads, as "off" instead of a failed setup."""
+    """An unreachable player still loads, instead of a failed setup."""
+    mock_config_entry = request.getfixturevalue(entry_fixture)
     player.reachable = False
     await _setup(hass, mock_config_entry)
 
-    assert hass.states.get(MEDIA_PLAYER).state == STATE_OFF
+    assert hass.states.get(MEDIA_PLAYER).state == state
     assert hass.states.get("sensor.tascam_bd_mp4k_disc_status").state == STATE_UNAVAILABLE
     assert hass.states.get("button.tascam_bd_mp4k_tray_open").state == STATE_UNAVAILABLE
     # The first poll tries once, so Home Assistant does not wait for a player that is off.
@@ -250,12 +274,12 @@ async def test_push_notifications(
 
 
 async def test_offline_player_is_polled_once(
-    hass: HomeAssistant, player: FakePlayer, mock_config_entry: MockConfigEntry
+    hass: HomeAssistant, player: FakePlayer, mock_config_entry_mac: MockConfigEntry
 ) -> None:
     """A player in standby gets one connection attempt per poll, without retries."""
     player.reachable = False
-    await _setup(hass, mock_config_entry)
-    coordinator = mock_config_entry.runtime_data
+    await _setup(hass, mock_config_entry_mac)
+    coordinator = mock_config_entry_mac.runtime_data
     player.client.async_send.reset_mock()
     player.client.async_disconnect.reset_mock()
 
@@ -270,7 +294,7 @@ async def test_offline_player_is_polled_once(
     await hass.async_block_till_done()
     assert hass.states.get(MEDIA_PLAYER).state == "playing"
 
-    await _unload(hass, mock_config_entry)
+    await _unload(hass, mock_config_entry_mac)
 
 
 async def test_unchanged_notifications_are_ignored(
@@ -286,6 +310,8 @@ async def test_unchanged_notifications_are_ignored(
     ) as set_data:
         player.notify("!7SSTPL")
         player.notify("!7MSTCI")
+        player.notify("!7TN0003")
+        player.notify("!7GNMX0001")
         set_data.assert_not_called()
 
         player.answers["!7?SST"] = "!7SSTPP"
@@ -350,3 +376,130 @@ async def test_push_chapter_title_and_disc(
     assert hass.states.get("sensor.tascam_bd_mp4k_disc_status").state == "loading"
 
     await _unload(hass, mock_config_entry)
+
+
+async def test_availability_is_logged_once(
+    hass: HomeAssistant,
+    player: FakePlayer,
+    mock_config_entry: MockConfigEntry,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """The log says once that the player is gone and once that it is back."""
+    caplog.set_level(logging.INFO, logger="custom_components.tascam_bdmp4k")
+    gone = "Tascam BD-MP4K is in standby or cannot be reached"
+    back = "Tascam BD-MP4K is back online"
+    await _setup(hass, mock_config_entry)
+    coordinator = mock_config_entry.runtime_data
+    # A player that is there from the start is nothing to report.
+    assert gone not in caplog.text
+    assert back not in caplog.text
+
+    player.reachable = False
+    for _ in range(3):
+        await coordinator.async_refresh()
+    assert caplog.text.count(gone) == 1
+    assert back not in caplog.text
+
+    player.reachable = True
+    for _ in range(3):
+        await coordinator.async_refresh()
+    assert caplog.text.count(gone) == 1
+    assert caplog.text.count(back) == 1
+
+    await _unload(hass, mock_config_entry)
+
+
+async def test_notification_brings_player_back(
+    hass: HomeAssistant,
+    player: FakePlayer,
+    mock_config_entry: MockConfigEntry,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A notification from a player that seemed gone makes it available again."""
+    caplog.set_level(logging.INFO, logger="custom_components.tascam_bdmp4k")
+    player.reachable = False
+    await _setup(hass, mock_config_entry)
+    assert hass.states.get(MEDIA_PLAYER).state == STATE_UNAVAILABLE
+    assert player.notify is not None
+
+    player.reachable = True
+    player.notify("!7SSTPL")
+    assert hass.states.get(MEDIA_PLAYER).state == "playing"
+    assert caplog.text.count("Tascam BD-MP4K is back online") == 1
+    await hass.async_block_till_done()
+
+    await _unload(hass, mock_config_entry)
+
+
+async def test_notification_before_the_first_poll(
+    hass: HomeAssistant, player: FakePlayer, mock_config_entry: MockConfigEntry
+) -> None:
+    """A notification that arrives before there is any state is ignored."""
+    mock_config_entry.add_to_hass(hass)
+    coordinator = TascamCoordinator(hass, mock_config_entry, player.client)
+    assert player.notify is not None
+
+    player.notify("!7SSTPL")
+    assert coordinator.data is None
+
+
+async def test_unknown_notification_requests_a_refresh(
+    hass: HomeAssistant, player: FakePlayer, mock_config_entry: MockConfigEntry
+) -> None:
+    """A notification the integration does not know triggers a poll."""
+    await _setup(hass, mock_config_entry)
+    coordinator = mock_config_entry.runtime_data
+    assert player.notify is not None
+
+    with patch.object(coordinator, "async_request_refresh", new=AsyncMock()) as refresh:
+        player.notify("!7XYZ01")
+        await hass.async_block_till_done()
+        refresh.assert_awaited_once()
+
+    await _unload(hass, mock_config_entry)
+
+
+async def test_request_without_an_answer(
+    hass: HomeAssistant, player: FakePlayer, mock_config_entry: MockConfigEntry
+) -> None:
+    """A request that is acknowledged without an answer keeps the last known status."""
+    await _setup(hass, mock_config_entry)
+    player.client.async_send.side_effect = None
+    player.client.async_send.return_value = None
+
+    await mock_config_entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.get(MEDIA_PLAYER).state == "playing"
+
+    await _unload(hass, mock_config_entry)
+
+
+async def test_reconfigure_running_player(
+    hass: HomeAssistant,
+    device_registry: dr.DeviceRegistry,
+    player: FakePlayer,
+    mock_config_entry_mac: MockConfigEntry,
+) -> None:
+    """Changing a running player frees its client slot, reloads and updates the device."""
+    new_mac = "00:11:22:33:44:66"
+    await _setup(hass, mock_config_entry_mac)
+    player.client.reset_mock()
+
+    result = await mock_config_entry_mac.start_reconfigure_flow(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_HOST: "192.0.2.21", CONF_PORT: DEFAULT_PORT, CONF_MAC: new_mac}
+    )
+    await hass.async_block_till_done()
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reconfigure_successful"
+
+    # The running connection is closed before the new address is tried.
+    calls = [name for name, _, _ in player.client.mock_calls]
+    assert calls.index("async_disconnect") < calls.index("async_connect")
+    assert mock_config_entry_mac.state is ConfigEntryState.LOADED
+    assert hass.states.get(MEDIA_PLAYER).state == "playing"
+
+    (device,) = dr.async_entries_for_config_entry(device_registry, mock_config_entry_mac.entry_id)
+    assert device.connections == {(dr.CONNECTION_NETWORK_MAC, new_mac)}
+
+    await _unload(hass, mock_config_entry_mac)

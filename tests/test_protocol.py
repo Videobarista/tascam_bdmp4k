@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import AsyncGenerator
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
@@ -29,6 +29,7 @@ class FakeDevice:
         """Prepare an empty reply table."""
         self.replies: dict[str, bytes | list[bytes]] = {}
         self.received: list[str] = []
+        self.hang_up_on: str | None = None
         self.port = 0
         self._server: asyncio.Server | None = None
         self._writer: asyncio.StreamWriter | None = None
@@ -49,6 +50,11 @@ class FakeDevice:
         if self._writer is not None:
             self._writer.write(data)
 
+    def hang_up(self) -> None:
+        """Close the connection from the player's side."""
+        if self._writer is not None:
+            self._writer.close()
+
     async def wait_for_received(self, command: str) -> None:
         """Wait until the device has received the given command."""
         async with asyncio.timeout(2):
@@ -65,6 +71,8 @@ class FakeDevice:
                     break
                 command = line.decode("ascii").removesuffix("\r")
                 self.received.append(command)
+                if command == self.hang_up_on:
+                    break
                 reply = self.replies.get(command)
                 if isinstance(reply, list):
                     # A list of replies: one per attempt, the last one repeats.
@@ -203,6 +211,83 @@ async def test_busy_twice_raises(
     with pytest.raises(TascamBusyError):
         await client.async_send("!7?SET")
     assert issubclass(TascamBusyError, TascamNackError)
+
+
+async def _wait_until_disconnected(client: TascamClient) -> None:
+    async with asyncio.timeout(2):
+        while client.connected:
+            await asyncio.sleep(0.01)
+
+
+async def test_player_closes_the_connection(device: FakeDevice, client: TascamClient) -> None:
+    """A connection the player closes is noticed, and the next command opens a new one."""
+    device.replies["!7PLY"] = b"ack"
+    await client.async_send("!7PLY")
+    device.hang_up()
+    await _wait_until_disconnected(client)
+
+    assert await client.async_send("!7PLY") is None
+    assert client.connected
+
+
+async def test_player_hangs_up_instead_of_replying(
+    device: FakeDevice, client: TascamClient
+) -> None:
+    """A command does not wait for its timeout when the player closes the connection."""
+    device.hang_up_on = "!7PWR00"
+    async with asyncio.timeout(0.9):  # less than the reply timeout
+        with pytest.raises(TascamConnectionError):
+            await client.async_send("!7PWR00", retry=False)
+    assert not client.connected
+
+
+async def test_disconnect_fails_the_running_command(
+    device: FakeDevice, client: TascamClient
+) -> None:
+    """Closing the connection while a command waits for its reply ends that command."""
+    task = asyncio.create_task(client.async_send("!7STP", retry=False))
+    await device.wait_for_received("!7STP")
+    await client.async_disconnect()
+
+    with pytest.raises(TascamConnectionError):
+        await task
+
+
+async def test_stray_acks_are_ignored(device: FakeDevice, client: TascamClient) -> None:
+    """An ack nobody waits for does no harm."""
+    device.replies["!7PLY"] = b"ack"
+    await client.async_send("!7PLY")
+    device.push(b"ack")
+    await asyncio.sleep(0.1)
+
+    assert await client.async_send("!7PLY") is None
+
+
+async def test_socket_error_while_closing(client: TascamClient) -> None:
+    """A socket that is already gone can still be disconnected."""
+    writer = MagicMock()
+    writer.wait_closed = AsyncMock(side_effect=ConnectionResetError("gone"))
+    client._writer = writer
+
+    await client.async_disconnect()
+    writer.close.assert_called_once()
+    assert not client.connected
+
+
+async def test_connection_lost_before_sending(client: TascamClient) -> None:
+    """A connection that is gone before the command is written is a connection error."""
+    with (
+        patch.object(client, "async_connect", new=AsyncMock()),
+        pytest.raises(TascamConnectionError),
+    ):
+        await client.async_send("!7PLY", retry=False)
+
+
+async def test_listener_without_a_connection(client: TascamClient) -> None:
+    """The listener stops straight away when there is nothing to read."""
+    await client._listen()
+    client._dispatch("")
+    assert not client.connected
 
 
 def test_notification_is_not_acknowledged() -> None:

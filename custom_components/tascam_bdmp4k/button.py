@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-import logging
 
 from homeassistant.components.button import (
     ButtonEntity,
     ButtonEntityDescription,
 )
+from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
@@ -33,9 +33,11 @@ from .const import (
 )
 from .coordinator import TascamConfigEntry, TascamCoordinator
 from .entity import TascamEntity
-from .protocol import TascamError
 
-_LOGGER = logging.getLogger(__name__)
+# No limit here: the client sends one command at a time for all entities together and
+# keeps the interval from the protocol. A limit would make every press wait for the
+# refresh after the previous one, which makes the menu arrows feel slow.
+PARALLEL_UPDATES = 0
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -45,6 +47,7 @@ class TascamButtonDescription(ButtonEntityDescription):
     command: str
 
 
+# Buttons few people need are disabled by default and can be enabled in Home Assistant.
 BUTTONS: tuple[TascamButtonDescription, ...] = (
     TascamButtonDescription(
         key="tray_open",
@@ -104,11 +107,14 @@ BUTTONS: tuple[TascamButtonDescription, ...] = (
     TascamButtonDescription(
         key="setup_menu",
         translation_key="setup_menu",
+        entity_category=EntityCategory.CONFIG,
+        entity_registry_enabled_default=False,
         command=CMD_SETUP_MENU,
     ),
     TascamButtonDescription(
         key="display_info",
         translation_key="display_info",
+        entity_registry_enabled_default=False,
         command=CMD_DISPLAY,
     ),
     TascamButtonDescription(
@@ -126,9 +132,11 @@ BUTTONS: tuple[TascamButtonDescription, ...] = (
         translation_key="mute_off",
         command=CMD_MUTE_OFF,
     ),
+    # The media player switches the player off as well.
     TascamButtonDescription(
         key="power_off",
         translation_key="power_off",
+        entity_registry_enabled_default=False,
         command=CMD_POWER_OFF,
     ),
 )
@@ -160,12 +168,4 @@ class TascamButton(TascamEntity, ButtonEntity):
 
     async def async_press(self) -> None:
         """Send the command to the device."""
-        command = self.entity_description.command
-        try:
-            await self.coordinator.client.async_send(command)
-        except TascamError as err:
-            if not self.coordinator.data.available:
-                _LOGGER.debug("Command %s skipped, off: %s", command, err)
-            else:
-                _LOGGER.warning("Command %s failed: %s", command, err)
-        await self.coordinator.async_request_refresh()
+        await self._async_send_command(self.entity_description.command)

@@ -14,6 +14,20 @@
           "port": "TCP-besturingspoort. De speler gebruikt altijd 9030.",
           "mac": "Nodig om de speler met Wake-on-LAN in te schakelen, bijvoorbeeld aa:bb:cc:dd:ee:ff. Zet ook netwerk-stand-by aan op de speler zelf."
         }
+      },
+      "reconfigure": {
+        "title": "Tascam BD-MP4K wijzigen",
+        "description": "Wijzig het netwerkadres of MAC-adres van je speler. Een nieuw adres wordt eerst getest, dus zet de speler aan voordat je het wijzigt.",
+        "data": {
+          "host": "Host",
+          "port": "Poort",
+          "mac": "MAC-adres (optioneel)"
+        },
+        "data_description": {
+          "host": "IP-adres of hostnaam van de speler.",
+          "port": "TCP-besturingspoort. De speler gebruikt altijd 9030.",
+          "mac": "Nodig om de speler met Wake-on-LAN in te schakelen, bijvoorbeeld aa:bb:cc:dd:ee:ff. Zet ook netwerk-stand-by aan op de speler zelf."
+        }
       }
     },
     "error": {
@@ -24,7 +38,8 @@
       "unknown": "Onverwachte fout"
     },
     "abort": {
-      "already_configured": "Apparaat is al geconfigureerd"
+      "already_configured": "Apparaat is al geconfigureerd",
+      "reconfigure_successful": "De instellingen van de speler zijn gewijzigd"
     }
   },
   "entity": {
@@ -122,6 +137,23 @@
       "power_off": {
         "name": "Uitschakelen (stand-by)"
       }
+    }
+  },
+  "exceptions": {
+    "command_refused": {
+      "message": "De speler weigerde deze opdracht. Die werkt niet in de huidige stand, bijvoorbeeld een hoofdstuk overslaan terwijl er niets speelt."
+    },
+    "no_mac_address": {
+      "message": "Het MAC-adres van de speler is niet ingesteld, dus hij kan niet met Wake-on-LAN worden ingeschakeld."
+    },
+    "player_busy": {
+      "message": "De speler is bezig, bijvoorbeeld met het laden van een schijf. Probeer het zo nog eens."
+    },
+    "player_unreachable": {
+      "message": "De speler staat uit of is niet bereikbaar."
+    },
+    "wake_on_lan_failed": {
+      "message": "Het Wake-on-LAN-pakket kon niet worden verstuurd: {error}"
     }
   }
 }
